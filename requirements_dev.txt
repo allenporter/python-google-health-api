@@ -7,7 +7,7 @@ pre-commit==4.7.0
 pytest-cov==7.1.0
 pytest==9.2.0
 pytest-aiohttp==1.1.1
-ruff==0.17.6
+ruff==0.17.7
 google-auth==2.63.5
 requests==2.34.2
 google-auth-oauthlib==1.5.0
