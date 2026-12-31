@@ -38,6 +38,16 @@ def test_get_type_name_union_multi_non_none() -> None:
     """Test get_type_name with a Union having multiple non-None types."""
     res = get_type_name(int | str)
     assert res == "int | str"
+    assert get_type_name(int | str | None) == "Optional[int | str]"
+
+
+def test_command_schemas_sleep_enum_type_formatting() -> None:
+    """Test sleep stage summary optional union types format cleanly."""
+    schemas = get_command_schemas()
+    stage_summary_props = schemas["sleep.get"]["response"]["properties"]["sleep"][
+        "properties"
+    ]["summary"]["properties"]["stagesSummary"]["items"]["properties"]
+    assert stage_summary_props["type"]["type"] == "Optional[SleepStageType | str]"
 
 
 def test_get_type_name_bare_typing_list() -> None:

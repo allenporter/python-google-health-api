@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from enum import StrEnum
 
 from mashumaro import DataClassDictMixin, field_options
 from mashumaro.config import BaseConfig
@@ -300,11 +301,32 @@ ALTITUDE = DataType(
 )
 
 
+class ActiveMinutesActivityLevel(StrEnum):
+    """Activity levels for the active-minutes data type."""
+
+    ACTIVITY_LEVEL_UNSPECIFIED = "ACTIVITY_LEVEL_UNSPECIFIED"
+    LIGHT = "LIGHT"
+    MODERATE = "MODERATE"
+    VIGOROUS = "VIGOROUS"
+
+
+class ActivityLevelType(StrEnum):
+    """Activity level types for the activity-level data type."""
+
+    ACTIVITY_LEVEL_TYPE_UNSPECIFIED = "ACTIVITY_LEVEL_TYPE_UNSPECIFIED"
+    SEDENTARY = "SEDENTARY"
+    LIGHTLY_ACTIVE = "LIGHTLY_ACTIVE"
+    MODERATELY_ACTIVE = "MODERATELY_ACTIVE"
+    VERY_ACTIVE = "VERY_ACTIVE"
+
+
 @dataclass
 class ActiveMinutesByActivityLevel(DataClassDictMixin):
     """Active minutes by activity level."""
 
-    activity_level: str = field(metadata=field_options(alias="activityLevel"))
+    activity_level: ActiveMinutesActivityLevel | str = field(
+        metadata=field_options(alias="activityLevel")
+    )
     active_minutes: int = field(metadata=field_options(alias="activeMinutes"))
 
     class Config(BaseConfig):
@@ -339,7 +361,7 @@ class ActiveMinutes(DataClassDictMixin):
 class ActiveMinutesRollupByActivityLevel(DataClassDictMixin):
     """Active minutes rollup details for an activity level."""
 
-    activity_level: str | None = field(
+    activity_level: ActiveMinutesActivityLevel | str | None = field(
         metadata=field_options(alias="activityLevel"), default=None
     )
     active_minutes_sum: int | None = field(
@@ -360,6 +382,30 @@ class ActiveMinutesRollupValue(DataClassDictMixin):
         metadata=field_options(alias="activeMinutesRollupByActivityLevel"),
         default_factory=list,
     )
+
+    def active_minutes_for_level(
+        self, level: ActiveMinutesActivityLevel | str
+    ) -> int | None:
+        """Return the active minutes sum for a specific activity level."""
+        for item in self.active_minutes_rollup_by_activity_level:
+            if item.activity_level == level:
+                return item.active_minutes_sum
+        return None
+
+    @property
+    def light_minutes(self) -> int | None:
+        """Return the light active minutes sum."""
+        return self.active_minutes_for_level(ActiveMinutesActivityLevel.LIGHT)
+
+    @property
+    def moderate_minutes(self) -> int | None:
+        """Return the moderate active minutes sum."""
+        return self.active_minutes_for_level(ActiveMinutesActivityLevel.MODERATE)
+
+    @property
+    def vigorous_minutes(self) -> int | None:
+        """Return the vigorous active minutes sum."""
+        return self.active_minutes_for_level(ActiveMinutesActivityLevel.VIGOROUS)
 
     class Config(BaseConfig):
         serialize_by_alias = True
@@ -520,7 +566,9 @@ class ActivityLevel(DataClassDictMixin):
     """Activity level during a certain time interval."""
 
     interval: ObservationTimeInterval
-    activity_level_type: str = field(metadata=field_options(alias="activityLevelType"))
+    activity_level_type: ActivityLevelType | str = field(
+        metadata=field_options(alias="activityLevelType")
+    )
 
     @property
     def start_time(self) -> datetime:
@@ -540,7 +588,7 @@ class ActivityLevel(DataClassDictMixin):
 class ActivityLevelRollupByActivityLevelType(DataClassDictMixin):
     """Total duration in a specific activity level type."""
 
-    activity_level_type: str | None = field(
+    activity_level_type: ActivityLevelType | str | None = field(
         metadata=field_options(alias="activityLevelType"), default=None
     )
     total_duration: timedelta | None = field(
@@ -561,6 +609,35 @@ class ActivityLevelRollupValue(DataClassDictMixin):
         metadata=field_options(alias="activityLevelRollupsByActivityLevelType"),
         default_factory=list,
     )
+
+    def duration_for_type(
+        self, level_type: ActivityLevelType | str
+    ) -> timedelta | None:
+        """Return the total duration for a specific activity level type."""
+        for item in self.activity_level_rollups_by_activity_level_type:
+            if item.activity_level_type == level_type:
+                return item.total_duration
+        return None
+
+    @property
+    def sedentary_duration(self) -> timedelta | None:
+        """Return the total sedentary duration."""
+        return self.duration_for_type(ActivityLevelType.SEDENTARY)
+
+    @property
+    def lightly_active_duration(self) -> timedelta | None:
+        """Return the total lightly active duration."""
+        return self.duration_for_type(ActivityLevelType.LIGHTLY_ACTIVE)
+
+    @property
+    def moderately_active_duration(self) -> timedelta | None:
+        """Return the total moderately active duration."""
+        return self.duration_for_type(ActivityLevelType.MODERATELY_ACTIVE)
+
+    @property
+    def very_active_duration(self) -> timedelta | None:
+        """Return the total very active duration."""
+        return self.duration_for_type(ActivityLevelType.VERY_ACTIVE)
 
     class Config(BaseConfig):
         serialize_by_alias = True

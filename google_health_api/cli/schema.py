@@ -49,14 +49,14 @@ from google_health_api.model import (
 def get_type_name(t: Any) -> str:
     """Return a string representation of a type."""
     origin = typing.get_origin(t)
-    if origin is typing.Union or (
-        hasattr(types, "UnionType") and origin is types.UnionType
-    ):
+    if origin is typing.Union or origin is types.UnionType:
         args = typing.get_args(t)
+        has_none = type(None) in args
         non_none_args = [a for a in args if a is not type(None)]
-        if len(non_none_args) == 1:
-            return f"Optional[{get_type_name(non_none_args[0])}]"
-        return " | ".join(get_type_name(a) for a in args)
+        inner = " | ".join(get_type_name(a) for a in non_none_args)
+        if has_none and non_none_args:
+            return f"Optional[{inner}]"
+        return inner
     elif origin is list:
         args = typing.get_args(t)
         if args:
