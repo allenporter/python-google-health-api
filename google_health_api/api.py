@@ -1138,7 +1138,7 @@ class GoogleHealthApi:
     distance: RollupDataPointSubApi[Distance]
     """Namespaced client for Distance traveled data (`Distance` model)."""
 
-    basal_energy_burned: RollupDataPointSubApi[BasalEnergyBurned]
+    basal_energy_burned: DataPointSubApi[BasalEnergyBurned]
     """Namespaced client for Basal metabolic energy burned data (`BasalEnergyBurned` model)."""
 
     vo2_max: DataPointSubApi[VO2Max]
@@ -1271,9 +1271,7 @@ class GoogleHealthApi:
         self.heart_rate = RollupDataPointSubApi(self._session, HEART_RATE)
         self.sleep = DataPointSubApi(self._session, SLEEP)
         self.distance = RollupDataPointSubApi(self._session, DISTANCE)
-        self.basal_energy_burned = RollupDataPointSubApi(
-            self._session, BASAL_ENERGY_BURNED
-        )
+        self.basal_energy_burned = DataPointSubApi(self._session, BASAL_ENERGY_BURNED)
         self.vo2_max = DataPointSubApi(self._session, VO2_MAX)
         self.weight = RollupDataPointSubApi(self._session, WEIGHT)
         self.height = DataPointSubApi(self._session, HEIGHT)

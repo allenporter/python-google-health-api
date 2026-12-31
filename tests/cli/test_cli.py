@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from google_health_api.api import DataPointSubApi, RollupDataPointSubApi
 from google_health_api.cli.commands import (
     CliHealthSession,
     fields_var,
@@ -140,7 +141,7 @@ def test_cli_raw_json_input(
     mock_api = MagicMock()
     mock_setup_client.return_value = mock_api
 
-    mock_steps_subapi = AsyncMock()
+    mock_steps_subapi = AsyncMock(spec=RollupDataPointSubApi)
     mock_api.steps = mock_steps_subapi
     mock_steps_subapi.data_type = MagicMock()
     mock_steps_subapi.data_type.field_name = "steps"
@@ -232,7 +233,7 @@ def test_cli_weight_rollup(
     mock_api = MagicMock()
     mock_setup_client.return_value = mock_api
 
-    mock_weight_subapi = AsyncMock()
+    mock_weight_subapi = AsyncMock(spec=RollupDataPointSubApi)
     mock_api.weight = mock_weight_subapi
     mock_weight_subapi.data_type = MagicMock()
     mock_weight_subapi.data_type.field_name = "weight"
@@ -391,7 +392,7 @@ def test_cli_datatype_crud_and_options(
     mock_api = MagicMock()
     mock_setup_client.return_value = mock_api
 
-    mock_steps_subapi = AsyncMock()
+    mock_steps_subapi = AsyncMock(spec=RollupDataPointSubApi)
     mock_api.steps = mock_steps_subapi
     mock_steps_subapi.data_type = MagicMock()
     mock_steps_subapi.data_type.field_name = "steps"
@@ -427,15 +428,16 @@ def test_cli_datatype_crud_and_options(
     captured = capsys.readouterr()
     assert "Deleted steps point p1" in captured.out
 
-    # rollup unsupported error (sub_api has no daily_rollup method)
-    del mock_steps_subapi.daily_rollup
+    # rollup unsupported error (sub_api is not a RollupDataPointSubApi)
+    mock_api.steps = AsyncMock(spec=DataPointSubApi)
     with pytest.raises(SystemExit):
         run_cli(["steps", "rollup"])
     captured = capsys.readouterr()
     assert "does not support daily rollups" in captured.out
 
-    # Restore daily_rollup method
-    mock_steps_subapi.daily_rollup = AsyncMock(return_value=[])
+    # Restore RollupDataPointSubApi mock
+    mock_api.steps = mock_steps_subapi
+    mock_steps_subapi.daily_rollup.return_value = []
 
     # rollup without start_date (fetching settings timezone)
     mock_sett = MagicMock()
@@ -485,7 +487,7 @@ def test_cli_execute_all_pages(
     async def async_iter():
         yield page1
 
-    mock_steps_subapi = AsyncMock()
+    mock_steps_subapi = AsyncMock(spec=RollupDataPointSubApi)
     mock_api.steps = mock_steps_subapi
     mock_steps_subapi.data_type = MagicMock()
     mock_steps_subapi.data_type.field_name = "steps"

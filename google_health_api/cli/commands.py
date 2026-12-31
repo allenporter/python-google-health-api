@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import aiohttp
 
-from google_health_api.api import GoogleHealthApi
+from google_health_api.api import GoogleHealthApi, RollupDataPointSubApi
 from google_health_api.const import HEALTH_API_URL
 from google_health_api.exceptions import HealthApiException
 from google_health_api.model import DataPoint
@@ -220,7 +220,7 @@ async def handle_datatype_cmd(
             print_json(serialize_response(result, field_name), pretty)
 
     elif sub == "rollup":
-        if not hasattr(sub_api, "daily_rollup"):
+        if not isinstance(sub_api, RollupDataPointSubApi):
             print_error_json(
                 f"DataType {key} does not support daily rollups.",
                 status="INVALID_ARGUMENT",

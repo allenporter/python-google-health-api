@@ -285,7 +285,7 @@ def get_command_schemas() -> dict[str, dict[str, Any]]:
             "basalEnergyBurned",
             BasalEnergyBurned,
             "basal energy burned",
-            True,
+            False,
         ),
         ("vo2-max", "vo2Max", VO2Max, "VO2 max", False),
         ("weight", "weight", Weight, "weight", False),
