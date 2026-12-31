@@ -11,6 +11,7 @@ from google_health_api.model import (
     ActivityLevelRollupValue,
     Bmi,
     CivilDateTime,
+    DailySleepTemperatureDerivations,
     Date,
     Height,
     MobilityMetrics,
@@ -299,3 +300,25 @@ def test_bmi_from_measurements() -> None:
             weight,
             Height(height_millimeters=0, sample_time=sample_time),
         )
+
+
+@pytest.mark.parametrize(
+    ("nightly", "baseline", "expected"),
+    [
+        (36.2, 36.0, 0.2),
+        (35.7, 36.0, -0.3),
+        (36.0, 36.0, 0.0),
+        (36.2, 0.0, 36.2),
+        (36.2, None, None),
+    ],
+)
+def test_daily_sleep_temperature_variation(
+    nightly: float, baseline: float | None, expected: float | None
+) -> None:
+    """Test nightly_temperature_variation_celsius handles variation and missing baseline."""
+    derivations = DailySleepTemperatureDerivations(
+        date=Date(year=2026, month=6, day=22),
+        nightly_temperature_celsius=nightly,
+        baseline_temperature_celsius=baseline,
+    )
+    assert derivations.nightly_temperature_variation_celsius == expected

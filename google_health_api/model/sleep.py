@@ -313,6 +313,15 @@ class DailySleepTemperatureDerivations(DataClassDictMixin):
         metadata=field_options(alias="relativeNightlyStddev30dCelsius"), default=None
     )
 
+    @property
+    def nightly_temperature_variation_celsius(self) -> float | None:
+        """Return the nightly temperature variation from baseline in Celsius."""
+        if self.baseline_temperature_celsius is None:
+            return None
+        return round(
+            self.nightly_temperature_celsius - self.baseline_temperature_celsius, 4
+        )
+
     class Config(BaseConfig):
         serialize_by_alias = True
 
