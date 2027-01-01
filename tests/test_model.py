@@ -8,7 +8,12 @@ from mashumaro.exceptions import InvalidFieldValue
 from google_health_api import model
 from google_health_api.model import (
     DATATYPES,
+    ActiveMinutes,
+    ActiveMinutesActivityLevel,
+    ActiveMinutesRollupValue,
+    ActivityLevel,
     ActivityLevelRollupValue,
+    ActivityLevelType,
     Bmi,
     CivilDateTime,
     DailySleepTemperatureDerivations,
@@ -17,7 +22,11 @@ from google_health_api.model import (
     MobilityMetrics,
     ObservationSampleTime,
     SedentaryPeriodRollupValue,
+    SleepStage,
+    SleepStageType,
+    SleepSummary,
     SplitSummary,
+    StageSummary,
     Subscriber,
     TimeInHeartRateZoneRollupValue,
     TimeInHeartRateZones,
@@ -322,3 +331,175 @@ def test_daily_sleep_temperature_variation(
         baseline_temperature_celsius=baseline,
     )
     assert derivations.nightly_temperature_variation_celsius == expected
+
+
+def test_activity_level_enums_and_rollup_helpers() -> None:
+    """Test ActiveMinutesActivityLevel, ActivityLevelType, and rollup accessors."""
+    active_minutes = ActiveMinutes.from_dict(
+        {
+            "interval": {
+                "startTime": "2026-06-22T08:00:00Z",
+                "endTime": "2026-06-22T08:15:00Z",
+            },
+            "activeMinutesByActivityLevel": [
+                {"activityLevel": "LIGHT", "activeMinutes": 10},
+                {"activityLevel": "FUTURE_LEVEL", "activeMinutes": 5},
+            ],
+        }
+    )
+    assert (
+        active_minutes.active_minutes_by_activity_level[0].activity_level
+        is ActiveMinutesActivityLevel.LIGHT
+    )
+    assert (
+        active_minutes.active_minutes_by_activity_level[1].activity_level
+        == "FUTURE_LEVEL"
+    )
+
+    am_rollup = ActiveMinutesRollupValue.from_dict(
+        {
+            "activeMinutesRollupByActivityLevel": [
+                {"activityLevel": "LIGHT", "activeMinutesSum": "42"},
+                {"activityLevel": "MODERATE", "activeMinutesSum": "18"},
+            ]
+        }
+    )
+    assert (
+        am_rollup.active_minutes_rollup_by_activity_level[0].activity_level
+        is ActiveMinutesActivityLevel.LIGHT
+    )
+    assert am_rollup.to_dict() == {
+        "activeMinutesRollupByActivityLevel": [
+            {"activityLevel": "LIGHT", "activeMinutesSum": 42},
+            {"activityLevel": "MODERATE", "activeMinutesSum": 18},
+        ]
+    }
+    assert am_rollup.light_minutes == 42
+    assert am_rollup.moderate_minutes == 18
+    assert am_rollup.vigorous_minutes is None
+    assert am_rollup.active_minutes_for_level(ActiveMinutesActivityLevel.LIGHT) == 42
+    assert am_rollup.active_minutes_for_level("MODERATE") == 18
+
+    activity_level = ActivityLevel.from_dict(
+        {
+            "interval": {
+                "startTime": "2026-06-22T08:00:00Z",
+                "endTime": "2026-06-22T08:01:00Z",
+            },
+            "activityLevelType": "VERY_ACTIVE",
+        }
+    )
+    assert activity_level.activity_level_type is ActivityLevelType.VERY_ACTIVE
+    assert activity_level.to_dict()["activityLevelType"] == "VERY_ACTIVE"
+
+    al_rollup = ActivityLevelRollupValue.from_dict(
+        {
+            "activityLevelRollupsByActivityLevelType": [
+                {"activityLevelType": "SEDENTARY", "totalDuration": "3600s"},
+                {"activityLevelType": "LIGHTLY_ACTIVE", "totalDuration": "1800s"},
+                {"activityLevelType": "MODERATELY_ACTIVE", "totalDuration": "900s"},
+                {"activityLevelType": "FUTURE_TYPE", "totalDuration": "60s"},
+            ]
+        }
+    )
+    assert (
+        al_rollup.activity_level_rollups_by_activity_level_type[0].activity_level_type
+        is ActivityLevelType.SEDENTARY
+    )
+    assert (
+        al_rollup.activity_level_rollups_by_activity_level_type[3].activity_level_type
+        == "FUTURE_TYPE"
+    )
+    assert al_rollup.sedentary_duration == timedelta(hours=1)
+    assert al_rollup.lightly_active_duration == timedelta(minutes=30)
+    assert al_rollup.moderately_active_duration == timedelta(minutes=15)
+    assert al_rollup.very_active_duration is None
+    assert al_rollup.duration_for_type(ActivityLevelType.SEDENTARY) == timedelta(
+        hours=1
+    )
+    assert al_rollup.duration_for_type("FUTURE_TYPE") == timedelta(minutes=1)
+
+
+def test_sleep_stage_type_and_summary_helpers() -> None:
+    """Test SleepStageType enum deserialization and SleepSummary helpers."""
+    stage = SleepStage.from_dict(
+        {
+            "startTime": "2026-06-22T01:00:00Z",
+            "endTime": "2026-06-22T02:00:00Z",
+            "startUtcOffset": "0s",
+            "endUtcOffset": "0s",
+            "type": "REM",
+        }
+    )
+    assert stage.type is SleepStageType.REM
+    assert stage.to_dict()["type"] == "REM"
+
+    unknown_stage = SleepStage.from_dict(
+        {
+            "startTime": "2026-06-22T02:00:00Z",
+            "endTime": "2026-06-22T02:30:00Z",
+            "startUtcOffset": "0s",
+            "endUtcOffset": "0s",
+            "type": "FUTURE_STAGE",
+        }
+    )
+    assert unknown_stage.type == "FUTURE_STAGE"
+
+    summary = SleepSummary.from_dict(
+        {
+            "minutesAsleep": "420",
+            "minutesInSleepPeriod": "450",
+            "minutesAwake": "30",
+            "stagesSummary": [
+                {"type": "AWAKE", "minutes": "30", "count": "3"},
+                {"type": "LIGHT", "minutes": "220", "count": "12"},
+                {"type": "DEEP", "minutes": "100", "count": "4"},
+                {"type": "REM", "minutes": "100", "count": "5"},
+            ],
+        }
+    )
+    assert summary.stages_summary is not None
+    assert summary.stages_summary[0].type is SleepStageType.AWAKE
+    assert summary.stage_summary(SleepStageType.REM) == StageSummary(
+        type=SleepStageType.REM, minutes=100, count=5
+    )
+    assert summary.stage_summary(SleepStageType.RESTLESS) is None
+    assert summary.awake_count == 3
+    assert summary.efficiency == 93
+
+    # Stages summary present with no AWAKE stage or omitted proto3 zero count yields 0
+    no_awake_summary = SleepSummary(
+        minutes_asleep=60,
+        minutes_in_sleep_period=60,
+        stages_summary=[StageSummary(type=SleepStageType.ASLEEP, minutes=60, count=1)],
+    )
+    assert no_awake_summary.awake_count == 0
+    assert no_awake_summary.efficiency == 100
+
+    omitted_count_summary = SleepSummary(
+        stages_summary=[StageSummary(type=SleepStageType.AWAKE, minutes=0, count=None)]
+    )
+    assert omitted_count_summary.awake_count == 0
+
+    # Zero minutes asleep with positive period yields 0% efficiency
+    zero_asleep = SleepSummary(minutes_asleep=0, minutes_in_sleep_period=60)
+    assert zero_asleep.efficiency == 0
+
+    # Over-100% ratios are clamped to 100
+    assert SleepSummary(minutes_asleep=70, minutes_in_sleep_period=60).efficiency == 100
+
+    # Missing or invalid values return None
+    empty_summary = SleepSummary()
+    assert empty_summary.stage_summary(SleepStageType.AWAKE) is None
+    assert empty_summary.awake_count is None
+    assert empty_summary.efficiency is None
+    assert SleepSummary(stages_summary=[]).awake_count is None
+    assert (
+        SleepSummary(minutes_asleep=100, minutes_in_sleep_period=0).efficiency is None
+    )
+    assert (
+        SleepSummary(minutes_asleep=100, minutes_in_sleep_period=-10).efficiency is None
+    )
+    assert (
+        SleepSummary(minutes_asleep=-5, minutes_in_sleep_period=60).efficiency is None
+    )

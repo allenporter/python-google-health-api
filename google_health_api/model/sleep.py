@@ -2,6 +2,7 @@
 
 import datetime as dt
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Self
 
 from mashumaro import DataClassDictMixin, field_options
@@ -167,11 +168,23 @@ class OutOfBedSegment(DataClassDictMixin):
         pass
 
 
+class SleepStageType(StrEnum):
+    """Sleep stage classification types."""
+
+    SLEEP_STAGE_TYPE_UNSPECIFIED = "SLEEP_STAGE_TYPE_UNSPECIFIED"
+    AWAKE = "AWAKE"
+    LIGHT = "LIGHT"
+    DEEP = "DEEP"
+    REM = "REM"
+    ASLEEP = "ASLEEP"
+    RESTLESS = "RESTLESS"
+
+
 @dataclass
 class StageSummary(DataClassDictMixin):
     """Total duration and segment count for a stage."""
 
-    type: str | None = None
+    type: SleepStageType | str | None = None
     minutes: int | None = None
     count: int | None = None
 
@@ -202,6 +215,47 @@ class SleepSummary(DataClassDictMixin):
         metadata=field_options(alias="stagesSummary"), default=None
     )
 
+    def stage_summary(self, stage_type: SleepStageType | str) -> StageSummary | None:
+        """Return the StageSummary entry for a specific sleep stage type."""
+        if not self.stages_summary:
+            return None
+        for stage in self.stages_summary:
+            if stage.type == stage_type:
+                return stage
+        return None
+
+    @property
+    def awake_count(self) -> int | None:
+        """Return the number of awake segments from stages_summary.
+
+        Returns 0 when stages_summary is populated without an AWAKE entry (or
+        with an omitted proto3 zero count), and None when stages_summary is
+        absent or empty.
+        """
+        if not self.stages_summary:
+            return None
+        if (awake := self.stage_summary(SleepStageType.AWAKE)) is not None:
+            return awake.count or 0
+        return 0
+
+    @property
+    def efficiency(self) -> int | None:
+        """Return computed sleep efficiency percentage (0-100).
+
+        Computed as round((minutes_asleep / minutes_in_sleep_period) * 100),
+        clamped to [0, 100]. Returns None if either value is missing or invalid.
+        """
+        if (
+            self.minutes_asleep is None
+            or self.minutes_asleep < 0
+            or self.minutes_in_sleep_period is None
+            or self.minutes_in_sleep_period <= 0
+        ):
+            return None
+        return min(
+            100, round((self.minutes_asleep / self.minutes_in_sleep_period) * 100)
+        )
+
     class Config(BaseConfig):
         serialize_by_alias = True
 
@@ -215,7 +269,7 @@ class SleepStage(DataClassDictMixin):
         metadata=field_options(alias="startUtcOffset")
     )
     end_utc_offset: dt.timedelta = field(metadata=field_options(alias="endUtcOffset"))
-    type: str = field(metadata=field_options(alias="type"))
+    type: SleepStageType | str = field(metadata=field_options(alias="type"))
     end_time: dt.datetime | None = field(
         metadata=field_options(alias="endTime"), default=None
     )

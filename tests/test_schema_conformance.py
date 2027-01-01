@@ -5,6 +5,7 @@ import json
 import os
 import types
 from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import Any, Union, get_args, get_origin
 
 from google_health_api.model.activity import (
@@ -264,7 +265,7 @@ CLASS_TO_SCHEMA = {
 def unwrap_type(t: Any) -> Any:
     """Unwrap Union types and retrieve the primary type (ignores None/NoneType)."""
     origin = get_origin(t)
-    if origin is Union or (hasattr(types, "UnionType") and origin is types.UnionType):
+    if origin is Union or origin is types.UnionType:
         args = get_args(t)
         non_none_args = [a for a in args if a is not type(None)]
         if len(non_none_args) == 1:
@@ -351,7 +352,7 @@ def test_schema_conformance() -> None:
                         f"Field '{field.name}' on {cls.__name__} has primitive items of type {item_type.__name__}, "
                         f"but schema items type is {items_def.get('type')} (expected: {expected_type})"
                     )
-            elif field_type in CLASS_TO_SCHEMA:
+            elif not isinstance(field_type, list) and field_type in CLASS_TO_SCHEMA:
                 # Field is another nested dataclass
                 expected_ref = CLASS_TO_SCHEMA[field_type]
                 assert prop_def.get("$ref") == expected_ref, (
@@ -377,6 +378,37 @@ def test_schema_conformance() -> None:
                     ), (
                         f"Field '{field.name}' on {cls.__name__} is timedelta, "
                         f"but schema property is type={schema_type}, format={schema_format}"
+                    )
+                elif (
+                    isinstance(field_type, list)
+                    and len(field_type) == 2
+                    and any(
+                        isinstance(t, type) and issubclass(t, StrEnum)
+                        for t in field_type
+                    )
+                    and str in field_type
+                ) or (isinstance(field_type, type) and issubclass(field_type, StrEnum)):
+                    assert schema_type == "string", (
+                        f"Field '{field.name}' on {cls.__name__} is StrEnum, "
+                        f"but schema property type is {schema_type}"
+                    )
+                    enum_cls = (
+                        next(
+                            t
+                            for t in field_type
+                            if isinstance(t, type) and issubclass(t, StrEnum)
+                        )
+                        if isinstance(field_type, list)
+                        else field_type
+                    )
+                    expected_enum = prop_def.get("enum")
+                    assert expected_enum is not None, (
+                        f"Field '{field.name}' on {cls.__name__} uses StrEnum "
+                        f"{enum_cls.__name__}, but schema '{schema_name}.{alias}' has no enum"
+                    )
+                    assert {e.value for e in enum_cls} == set(expected_enum), (
+                        f"Enum {enum_cls.__name__} values {[e.value for e in enum_cls]} "
+                        f"do not match schema '{schema_name}.{alias}' enum {expected_enum}"
                     )
                 elif field_type is str:
                     assert schema_type == "string", (
