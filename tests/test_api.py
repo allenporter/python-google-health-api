@@ -25,6 +25,7 @@ from google_health_api.model.activity import (
 from google_health_api.model.exercise import (
     Exercise,
     ExerciseMetadata,
+    ExerciseType,
     MetricsSummary,
 )
 from google_health_api.model.fitness import (
@@ -1287,8 +1288,9 @@ async def test_exercise(
     list_response.append({"dataPoints": [fake_payload]})
     result = await api.exercise.list()
     assert len(result.data_points) == 1
-    assert result.data_points[0].data.exercise_type == "WALKING"
+    assert result.data_points[0].data.exercise_type is ExerciseType.WALKING
     assert result.data_points[0].data.display_name == "Afternoon Walk"
+    assert result.data_points[0].data.metrics_summary is not None
     assert result.data_points[0].data.metrics_summary.active_zone_minutes == 45
     assert result.data_points[0].data.exercise_metadata is not None
     assert result.data_points[0].data.exercise_metadata.has_gps is True

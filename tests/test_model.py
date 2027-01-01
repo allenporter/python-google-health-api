@@ -18,6 +18,8 @@ from google_health_api.model import (
     CivilDateTime,
     DailySleepTemperatureDerivations,
     Date,
+    Exercise,
+    ExerciseType,
     Height,
     MobilityMetrics,
     ObservationSampleTime,
@@ -503,3 +505,88 @@ def test_sleep_stage_type_and_summary_helpers() -> None:
     assert (
         SleepSummary(minutes_asleep=-5, minutes_in_sleep_period=60).efficiency is None
     )
+
+
+def test_exercise_type_and_helpers() -> None:
+    """Test ExerciseType enum, optional fields, is_in_progress, and duration."""
+    # Minimal / in-progress session omitting displayName and metricsSummary
+    in_progress = Exercise.from_dict(
+        {
+            "interval": {"startTime": "2026-08-03T08:00:00Z"},
+            "exerciseType": "RUNNING",
+        }
+    )
+    assert in_progress.exercise_type is ExerciseType.RUNNING
+    assert in_progress.display_name is None
+    assert in_progress.metrics_summary is None
+    assert in_progress.start_time == datetime(2026, 8, 3, 8, 0, tzinfo=UTC)
+    assert in_progress.end_time is None
+    assert in_progress.is_in_progress is True
+    assert in_progress.duration is None
+    assert in_progress.to_dict()["exerciseType"] == "RUNNING"
+
+    # In-progress session with explicit activeDuration
+    in_progress_active = Exercise.from_dict(
+        {
+            "interval": {"startTime": "2026-08-03T08:00:00Z"},
+            "exerciseType": "WALKING",
+            "activeDuration": "900s",
+        }
+    )
+    assert in_progress_active.is_in_progress is True
+    assert in_progress_active.duration == timedelta(minutes=15)
+
+    # Finished session without activeDuration falls back to end_time - start_time
+    finished_fallback = Exercise.from_dict(
+        {
+            "interval": {
+                "startTime": "2026-08-03T08:00:00Z",
+                "endTime": "2026-08-03T09:00:00Z",
+            },
+            "exerciseType": "HIKING",
+        }
+    )
+    assert finished_fallback.is_in_progress is False
+    assert finished_fallback.duration == timedelta(hours=1)
+
+    # Finished session with activeDuration prefers activeDuration (including 0s)
+    finished_active = Exercise.from_dict(
+        {
+            "interval": {
+                "startTime": "2026-08-03T08:00:00Z",
+                "endTime": "2026-08-03T09:00:00Z",
+            },
+            "exerciseType": "BIKING",
+            "activeDuration": "2700s",
+        }
+    )
+    assert finished_active.is_in_progress is False
+    assert finished_active.duration == timedelta(minutes=45)
+
+    finished_zero_active = Exercise.from_dict(
+        {
+            "interval": {
+                "startTime": "2026-08-03T08:00:00Z",
+                "endTime": "2026-08-03T09:00:00Z",
+            },
+            "exerciseType": "YOGA",
+            "activeDuration": "0s",
+        }
+    )
+    assert finished_zero_active.duration == timedelta(0)
+
+    # Unknown future exerciseType maps gracefully to EXERCISE_TYPE_UNSPECIFIED
+    unknown = Exercise.from_dict(
+        {
+            "interval": {
+                "startTime": "2026-08-03T08:00:00Z",
+                "endTime": "2026-08-03T08:30:00Z",
+            },
+            "exerciseType": "FUTURE_EXERCISE",
+        }
+    )
+    assert unknown.exercise_type is ExerciseType.EXERCISE_TYPE_UNSPECIFIED
+    assert unknown.to_dict()["exerciseType"] == "EXERCISE_TYPE_UNSPECIFIED"
+    assert ExerciseType("FUTURE_EXERCISE") is ExerciseType.EXERCISE_TYPE_UNSPECIFIED
+    with pytest.raises(ValueError):
+        ExerciseType(123)  # type: ignore[arg-type]
