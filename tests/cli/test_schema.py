@@ -50,6 +50,17 @@ def test_command_schemas_sleep_enum_type_formatting() -> None:
     assert stage_summary_props["type"]["type"] == "Optional[SleepStageType | str]"
 
 
+def test_command_schemas_exercise_enum_and_optional_fields() -> None:
+    """Test exercise schema formatting for ExerciseType and optional fields."""
+    schemas = get_command_schemas()
+    exercise_props = schemas["exercise.get"]["response"]["properties"]["exercise"][
+        "properties"
+    ]
+    assert exercise_props["exerciseType"]["type"] == "ExerciseType | str"
+    assert exercise_props["displayName"]["type"] == "Optional[str]"
+    assert exercise_props["metricsSummary"]["type"] == "object"
+
+
 def test_command_schemas_basal_energy_burned_no_rollup() -> None:
     """Test basal-energy-burned does not advertise a rollup schema."""
     schemas = get_command_schemas()
