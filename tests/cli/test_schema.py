@@ -40,6 +40,13 @@ def test_get_type_name_union_multi_non_none() -> None:
     assert res == "int | str"
 
 
+def test_command_schemas_basal_energy_burned_no_rollup() -> None:
+    """Test basal-energy-burned does not advertise a rollup schema."""
+    schemas = get_command_schemas()
+    assert "basal-energy-burned.list" in schemas
+    assert "basal-energy-burned.rollup" not in schemas
+
+
 def test_get_type_name_bare_typing_list() -> None:
     """Test get_type_name with generic typing.List without type arguments (line 64)."""
     res = get_type_name(typing.List)  # noqa: UP006

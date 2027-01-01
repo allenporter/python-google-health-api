@@ -8,7 +8,12 @@ from typing import Any
 import aiohttp
 import pytest
 
-from google_health_api.api import BmiSubApi, GoogleHealthApi
+from google_health_api.api import (
+    BmiSubApi,
+    DataPointSubApi,
+    GoogleHealthApi,
+    RollupDataPointSubApi,
+)
 from google_health_api.model import DataPoint, DataSource, Date, Settings
 from google_health_api.model.activity import (
     BasalEnergyBurned,
@@ -757,6 +762,8 @@ async def test_distance_and_basal_energy_burned(
     )
     await api.basal_energy_burned.create(DataPoint(data=new_beb))
     assert requests[-1]["body"]["basalEnergyBurned"]["kcal"] == 15.5
+    assert isinstance(api.basal_energy_burned, DataPointSubApi)
+    assert not isinstance(api.basal_energy_burned, RollupDataPointSubApi)
 
 
 # ==========================================
