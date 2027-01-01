@@ -40,7 +40,7 @@ else
 fi
 
 if command -v uv &> /dev/null; then
-  uv lock
+  UV_PROJECT_ENVIRONMENT="$PWD/.venv" VIRTUAL_ENV= uv lock
 fi
 
 git add "$FILE_PATH" uv.lock
